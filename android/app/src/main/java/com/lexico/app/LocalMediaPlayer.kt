@@ -35,12 +35,12 @@ internal class LocalMediaPlayer(private val notify:(String)->Unit){
                             val end=minOf(endMs,p.duration.takeIf{it>0}?:endMs)
                             val r=object:Runnable{override fun run(){
                                 if(player!==p)return
-                                try{if(p.currentPosition>=end){if(repeat){p.seekTo(start,MediaPlayer.SEEK_CLOSEST);handler.postDelayed(this,100)}else stop()}else handler.postDelayed(this,80)}
+                                try{if(p.currentPosition>=end){if(repeat){p.seekTo(start.toLong(),MediaPlayer.SEEK_CLOSEST);handler.postDelayed(this,100)}else stop()}else handler.postDelayed(this,80)}
                                 catch(_:Exception){stop()}
                             }};monitor=r;handler.post(r)
                         }
                     }
-                    if(start>0){p.setOnSeekCompleteListener{m->m.setOnSeekCompleteListener(null);begin()};p.seekTo(start,MediaPlayer.SEEK_CLOSEST)}else begin()
+                    if(start>0){p.setOnSeekCompleteListener{m->m.setOnSeekCompleteListener(null);begin()};p.seekTo(start.toLong(),MediaPlayer.SEEK_CLOSEST)}else begin()
                 }catch(_:Exception){stop();notify("Erro ao preparar o áudio.")}
             }
             p.prepareAsync()
