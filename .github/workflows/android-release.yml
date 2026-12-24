@@ -1,0 +1,45 @@
+name: Signed Android release (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build signed APK
+        env:
+          LEXICO_KEYSTORE_BASE64: ${{ secrets.LEXICO_KEYSTORE_BASE64 }}
+          LEXICO_STORE_PASSWORD: ${{ secrets.LEXICO_STORE_PASSWORD }}
+          LEXICO_KEY_ALIAS: ${{ secrets.LEXICO_KEY_ALIAS }}
+          LEXICO_KEY_PASSWORD: ${{ secrets.LEXICO_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${LEXICO_KEYSTORE_BASE64:?Configure o secret LEXICO_KEYSTORE_BASE64}"
+          : "${LEXICO_STORE_PASSWORD:?Configure o secret LEXICO_STORE_PASSWORD}"
+          : "${LEXICO_KEY_ALIAS:?Configure o secret LEXICO_KEY_ALIAS}"
+          : "${LEXICO_KEY_PASSWORD:?Configure o secret LEXICO_KEY_PASSWORD}"
+          export LEXICO_KEYSTORE_PATH="$RUNNER_TEMP/lexico-release.p12"
+          trap 'rm -f "$LEXICO_KEYSTORE_PATH"' EXIT
+          printf '%s' "$LEXICO_KEYSTORE_BASE64" | base64 --decode > "$LEXICO_KEYSTORE_PATH"
+          chmod 600 "$LEXICO_KEYSTORE_PATH"
+          gradle -p android :app:assembleRelease --no-daemon
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lexico-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
