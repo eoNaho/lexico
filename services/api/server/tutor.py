@@ -194,7 +194,7 @@ def answer(db,obj,norm):
         if session["auto_cards"] and value["correction"] and value["meaning"]:
             db.execute("INSERT OR IGNORE INTO words(language,word,meaning,lesson,created,due) VALUES(?,?,?,NULL,?,?)",(lang,value["correction"],value["meaning"],now,now))
             card=db.execute("SELECT id FROM words WHERE language=? AND word=?",(lang,value["correction"])).fetchone()[0]
-        updated=db.execute("UPDATE tutor_sessions SET turn_count=?,finished=?,prompt=? WHERE id=? AND turn_count=?",(turn+1,int(done),value["reply"],sid,turn))
+        updated=db.execute("UPDATE tutor_sessions SET turn_count=?,finished=?,prompt=? WHERE id=? AND turn_count=? AND finished=0",(turn+1,int(done),value["reply"],sid,turn))
         if updated.rowcount!=1:raise learning.Invalid("A sessão mudou. Reabra o diálogo.")
         db.execute("INSERT INTO tutor_turns(session,turn,prompt,answer,source,seconds,reply,feedback,correction,meaning,recognized,card_id,latency_ms,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (sid,turn,session["prompt"],text,source,round(seconds,1),value["reply"],value["feedback"],value["correction"],value["meaning"],recognized,card,round((time.monotonic()-t0)*1000),now))
@@ -206,3 +206,12 @@ def finish(db,obj):
     s=get(db,obj.get("session"))
     db.execute("UPDATE tutor_sessions SET finished=1 WHERE id=?",(s["id"],))
     return get(db,s["id"])
+
+
+def stats(db,lang=None):
+    if lang is not None:learning.require_lang(lang)
+    where=" WHERE language=?" if lang else ""
+    args=(lang,) if lang else ()
+    sessions=db.execute("SELECT count(*) AS sessions, coalesce(sum(finished),0) AS finished FROM tutor_sessions"+where,args).fetchone()
+    turns=db.execute("SELECT count(*) AS turns, coalesce(sum(t.seconds),0) AS seconds, coalesce(avg(t.latency_ms),0) AS latency, coalesce(sum(t.card_id IS NOT NULL),0) AS suggestions FROM tutor_turns t JOIN tutor_sessions s ON t.session=s.id"+where,args).fetchone()
+    return {"sessions":sessions["sessions"],"finished":sessions["finished"],"turns":turns["turns"],"response_minutes":round(turns["seconds"]/60,1),"mean_engine_ms":round(turns["latency"]),"card_suggestions":turns["suggestions"]}

@@ -79,6 +79,20 @@ object LocalApi {
             j.getString("text")
         }finally{c.disconnect()}
     }
+    suspend fun synthesize(lang:String,text:String,rate:Float,file:java.io.File)=withContext(Dispatchers.IO){
+        require(lang=="fr"||lang=="en")
+        val c=URL(BASE+"/tutor/tts").openConnection() as HttpURLConnection
+        c.connectTimeout=3000;c.readTimeout=100000;c.instanceFollowRedirects=false
+        try{
+            c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/json")
+            c.outputStream.use{it.write(obj("language" to lang,"text" to text,"rate" to rate).toString().toByteArray(Charsets.UTF_8))}
+            if(c.responseCode !in 200..299)throw IllegalStateException("Voz neural indisponível.")
+            c.inputStream.use{input->file.outputStream().use{out->
+                val buffer=ByteArray(8192);var total=0
+                while(true){val n=input.read(buffer);if(n<0)break;total+=n;check(total<=10_000_000);out.write(buffer,0,n)}
+            }}
+        }finally{c.disconnect()}
+    }
     suspend fun settings()=Settings.from(get("/settings"))
     suspend fun update(body:JSONObject)=Settings.from(post("/settings",body))
     suspend fun catalog(lang:String,level:String)=JSONArray(raw("/catalog?language=$lang&level=$level")).objects().map{ LessonSummary.from(it) }

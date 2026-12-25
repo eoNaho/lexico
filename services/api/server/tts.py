@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import shutil
 import tempfile
 import threading
 from pathlib import Path
@@ -16,7 +17,7 @@ def config():
     if not p.is_file() or not all((m/f).is_file() for f in FILES):return None
     return p,m
 def status():
-    return {"provider":"sherpa-onnx / Supertonic","available":config() is not None,"note":"Opcional no computador. No Android use uma voz offline instalada."}
+    return {"provider":"sherpa-onnx / Supertonic","available":config() is not None,"note":"Voz neural opcional no PC ou Debian/Termux. Alternativa: voz do dispositivo offline."}
 def synthesize(obj):
     lang=require_lang(obj.get("language"));text=obj.get("text");rate=obj.get("rate",1)
     if not isinstance(text,str) or not 1<=len(text.strip())<=550 or type(rate) not in (float,int) or not .5<=rate<=1.5:raise Invalid("Texto ou velocidade inválidos.")
@@ -27,7 +28,12 @@ def synthesize(obj):
         with tempfile.TemporaryDirectory(prefix="lexico-tts-") as temp:
             out=Path(temp)/"speech.wav"
             try:
-                subprocess.run([str(c[0]),str(Path(__file__).with_name("tts_worker.py")),str(c[1]),str(out)],input=json.dumps({"text":text,"language":lang,"rate":rate}).encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=90)
+                cmd=[str(c[0]),str(Path(__file__).with_name("tts_worker.py")),str(c[1]),str(out)]
+                if os.getenv("LEXICO_TTS_PROOT")=="1":
+                    bash=shutil.which("bash")
+                    if not bash:raise ValueError("bash")
+                    cmd.insert(0,bash)
+                subprocess.run(cmd,input=json.dumps({"text":text,"language":lang,"rate":rate}).encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=90)
                 if not out.is_file() or not 44<out.stat().st_size<10_000_000:raise ValueError("audio")
                 data=out.read_bytes()
                 if data[:4]!=b"RIFF" or data[8:12]!=b"WAVE":raise ValueError("audio")

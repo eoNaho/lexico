@@ -3,6 +3,8 @@ package com.lexico.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.SystemClock
+import android.media.MediaPlayer
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
@@ -63,6 +65,11 @@ import org.json.JSONObject
     var autoTurn by remember(lang){mutableStateOf(false)}
     var showPrompt by remember(lang){mutableStateOf(true)}
     var voiceAvailable by remember(lang){mutableStateOf(false)}
+    var neuralAvailable by remember(lang){mutableStateOf(false)}
+    var player by remember(lang){mutableStateOf<MediaPlayer?>(null)}
+    var playingFile by remember(lang){mutableStateOf<File?>(null)}
+    var playbackToken by remember(lang){mutableIntStateOf(0)}
+    fun stopPlayback(){playbackToken++;speech.stop();player?.release();player=null;playingFile?.delete();playingFile=null}
     var answer by remember(lang){mutableStateOf("")}
     var source by remember(lang){mutableStateOf("typed")}
     var started by remember(lang){mutableStateOf(SystemClock.elapsedRealtime())}
@@ -73,13 +80,13 @@ import org.json.JSONObject
     var androidPending by remember(lang){mutableStateOf(false)}
     var alive by remember(lang){mutableStateOf(true)}
     fun fail(e:Exception){if(e is CancellationException)throw e;status=e.message?:"Falha no tutor."}
-    fun load(){scope.launch{try{catalog=LocalApi.get("/tutor?language=$lang");voiceAvailable=LocalApi.get("/speech/status").optBoolean("available");val options=catalog?.optJSONArray("guided")?.objects().orEmpty();if(selected.isBlank())selected=(options.firstOrNull{it.optString("level")==level}?:options.firstOrNull())?.optString("id").orEmpty()}catch(e:Exception){fail(e)}}}
+    fun load(){scope.launch{try{catalog=LocalApi.get("/tutor?language=$lang");val engines=LocalApi.get("/tutor/status");voiceAvailable=engines.optJSONObject("stt")?.optBoolean("available")==true;neuralAvailable=engines.optJSONObject("tts")?.optBoolean("available")==true;val options=catalog?.optJSONArray("guided")?.objects().orEmpty();if(selected.isBlank())selected=(options.firstOrNull{it.optString("level")==level}?:options.firstOrNull())?.optString("id").orEmpty()}catch(e:Exception){fail(e)}}}
     lateinit var capture:()->Unit
     lateinit var play:()->Unit
     fun submit(text:String,kind:String){
         val current=session?:return
         if(busy||recording||text.isBlank()||current.optBoolean("finished"))return
-        busy=true;state="Pensando";status=""
+        stopPlayback();busy=true;state="Pensando";status=""
         scope.launch{
             try{
                 session=LocalApi.post("/tutor/answer",obj("session" to current.getString("id"),"turn" to current.getInt("turn_count"),"answer" to text,"source" to kind,"seconds" to ((SystemClock.elapsedRealtime()-started)/1000.0).coerceIn(0.0,3600.0)),120000)
@@ -90,7 +97,7 @@ import org.json.JSONObject
     }
     capture={
         if(!busy&&!recording&&session?.optBoolean("finished")==false&&alive){
-            speech.stop();recording=true;state="Ouvindo";status="";recorder.begin()
+            stopPlayback();recording=true;state="Ouvindo";status="";recorder.begin()
             scope.launch{
                 var file:java.io.File?=null
                 var submitAfter=false
@@ -113,13 +120,36 @@ import org.json.JSONObject
     play={
         val s=session
         if(s!=null&&!busy&&!recording){
-            state="Falando";speech.speak(s.optString("prompt"),lang,rate){ok->
-                if(alive){state="Pronto";started=SystemClock.elapsedRealtime();if(ok&&autoTurn&&voiceAvailable&&session?.optBoolean("finished")==false)latestCapture()}
+            stopPlayback();val token=playbackToken;val text=s.optString("prompt")
+            fun complete(ok:Boolean){
+                if(alive&&token==playbackToken){state="Pronto";started=SystemClock.elapsedRealtime();if(ok&&autoTurn&&voiceAvailable&&session?.optBoolean("finished")==false)latestCapture()}
+            }
+            fun fallback(){state="Falando";speech.speak(text,lang,rate){ok->complete(ok)}}
+            if(!neuralAvailable)fallback()
+            else{
+                busy=true;state="Preparando voz"
+                scope.launch{
+                    var file:File?=null
+                    try{
+                        val clip=File.createTempFile("lexico-tts-",".wav",ctx.cacheDir);file=clip
+                        LocalApi.synthesize(lang,text,rate,clip);busy=false
+                        if(alive&&token==playbackToken){
+                            val p=MediaPlayer();player=p;playingFile=clip;file=null
+                            p.setDataSource(clip.absolutePath)
+                            p.setOnCompletionListener{if(player===p){p.release();player=null;playingFile?.delete();playingFile=null;complete(true)}}
+                            p.setOnErrorListener{_,_,_->if(player===p){p.release();player=null;playingFile?.delete();playingFile=null;complete(false)};true}
+                            p.prepare();state="Falando";p.start()
+                        }
+                    }catch(e:Exception){
+                        if(e is CancellationException)throw e
+                        if(alive&&token==playbackToken){player?.release();player=null;playingFile?.delete();playingFile=null;busy=false;status="Voz neural indisponível; tentando voz offline do Android.";fallback()}
+                    }finally{file?.delete();busy=false}
+                }
             }
         }
     }
     LaunchedEffect(lang){load()}
-    DisposableEffect(lang){alive=true;onDispose{alive=false;recorder.close();speech.stop()}}
+    DisposableEffect(lang){alive=true;onDispose{alive=false;recorder.close();stopPlayback()}}
     Heading("Tutor.","Conversa real, no seu ritmo.")
     TutorPortrait(lang,state)
     if(legacy){Outline("Voltar à conversa"){legacy=false};ConversationHub(lang,rate,speech);return}
@@ -144,6 +174,7 @@ import org.json.JSONObject
                 busy=true;scope.launch{try{session=LocalApi.post("/tutor/start",obj("language" to lang,"level" to level,"mode" to mode,"scenario" to selected,"topic" to aiTopic,"auto_cards" to autoCards));started=SystemClock.elapsedRealtime();status=""}catch(e:Exception){fail(e)}finally{busy=false}}
             }
             Text(if(voiceAvailable)"Whisper local disponível" else "Whisper não configurado · teclado e fala offline do Android")
+            Text(if(neuralAvailable)"Voz neural multilíngue configurada" else "Voz offline do sistema")
         }
         val recent=catalog?.optJSONArray("sessions")?.objects().orEmpty()
         if(recent.isNotEmpty()){Section("Continuar");recent.take(5).forEach{s->Outline(s.optString("topic")+" · "+s.optInt("turn_count")+" turnos"){scope.launch{try{session=LocalApi.get("/tutor/session/"+s.getString("id"));answer="";started=SystemClock.elapsedRealtime()}catch(e:Exception){fail(e)}}}}}
@@ -166,7 +197,7 @@ import org.json.JSONObject
             if(!voiceAvailable)Outline("Transcrição offline do Android"){if(!busy){if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)speech.recognize(lang){answer=it;source="android"} else {androidPending=true;permission.launch(Manifest.permission.RECORD_AUDIO)}}}
             OutlinedTextField(value=answer,onValueChange={answer=it;source="typed"},label={Text("Sua resposta")},modifier=Modifier.fillMaxWidth(),enabled=!busy&&!recording,maxLines=4)
             Primary("Enviar resposta",enabled=answer.isNotBlank()&&!busy&&!recording){autoTurn=false;submit(answer,source)}
-            Outline("Pausar voz"){autoTurn=false;recorder.stop();speech.stop();state="Pronto"}
+            Outline("Pausar voz"){autoTurn=false;recorder.stop();stopPlayback();state="Pronto"}
         }
         val history=current.optJSONArray("history")?.objects().orEmpty()
         if(history.isNotEmpty()){Section("Sua conversa");history.asReversed().forEach{turn->CardBox{
@@ -174,7 +205,7 @@ import org.json.JSONObject
             if(turn.optString("correction").isNotBlank()){Text(turn.optString("correction"),fontWeight=FontWeight.Bold);Text(turn.optString("meaning"));if(!turn.isNull("card_id"))Text("No baralho de revisão")}
             Text("Resposta: "+turn.optString("seconds")+" s · motor: "+turn.optLong("latency_ms")+" ms",fontSize=12.sp)
         }}}
-        if(!done)Primary("Encerrar sessão",enabled=!busy&&!recording){autoTurn=false;speech.stop();scope.launch{try{session=LocalApi.post("/tutor/finish",obj("session" to current.getString("id")))}catch(e:Exception){fail(e)}}}
-        if(!busy&&!recording)Outline("Voltar às situações"){autoTurn=false;recorder.stop();speech.stop();session=null;answer="";load()}
+        if(!done)Primary("Encerrar sessão",enabled=!busy&&!recording){autoTurn=false;stopPlayback();scope.launch{try{session=LocalApi.post("/tutor/finish",obj("session" to current.getString("id")))}catch(e:Exception){fail(e)}}}
+        if(!busy&&!recording)Outline("Voltar às situações"){autoTurn=false;recorder.stop();stopPlayback();session=null;answer="";load()}
     }
 }

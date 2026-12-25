@@ -376,6 +376,7 @@ class Handler(BaseHTTPRequestHandler):
                 if p=="/api/speech/status":return self.json(speech.status())
                 if p=="/api/tutor/status":return self.json({"llm":tutor.status(),"stt":speech.status(),"tts":tts.status()})
                 if p=="/api/tutor":return self.json(tutor.catalog(db,q("language")))
+                if p=="/api/tutor/stats":return self.json(tutor.stats(db,q("language")))
                 if p.startswith("/api/tutor/session/"):return self.json(tutor.get(db,p.split("/")[-1]))
                 if p=="/api/decks":return self.json(decks.overview(db,q("language")))
                 if p=="/api/deck/queue":return self.json(decks.queue(db,q("language"),q("level")))

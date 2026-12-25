@@ -1,8 +1,8 @@
-import json, os, sqlite3, tempfile, threading, unittest, urllib.request, urllib.error
+import json, os, sqlite3, tempfile, threading, unittest, urllib.request, urllib.error, subprocess
 from pathlib import Path
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from server import tutor, learning
+from server import tutor, learning, tts
 from server.server import LocalServer, seed
 
 class TutorTest(unittest.TestCase):
@@ -32,6 +32,8 @@ class TutorTest(unittest.TestCase):
         self.assertIsNotNone(u["history"][0]["card_id"]);self.assertFalse(u["history"][0]["recognized"])
         self.assertEqual(self.req("/tutor/answer",answer)["turn_count"],1)
         self.assertEqual(len(self.req("/words?language=fr")),1)
+        self.assertEqual(self.req("/tutor/stats?language=fr")["turns"],1)
+        self.assertEqual(self.req("/tutor/stats?language=en")["turns"],0)
         self.assertEqual(self.req("/tutor/session/"+s["id"])["history"],u["history"])
         self.assertTrue(self.req("/tutor/finish",{"session":s["id"]})["finished"])
     def test_guided_recognized_and_completion(self):
@@ -89,3 +91,14 @@ class TutorTest(unittest.TestCase):
             self.req("/tutor/tts",{"language":"fr","text":"Bonjour"},400)
             self.req("/tutor/tts",{"language":"fr","text":""},400)
             self.assertFalse(self.req("/tutor/status")["tts"]["available"])
+    def test_proot_worker_contract(self):
+        root=Path(self.tmp.name)
+        worker=root/"wrapper";worker.touch()
+        for f in tts.FILES:(root/f).touch()
+        with patch.dict(os.environ,{"LEXICO_TTS_PYTHON":str(worker),"LEXICO_TTS_MODEL":str(root),"LEXICO_TTS_PROOT":"1"}),patch("server.tts.shutil.which",return_value="/bin/bash"),patch("server.tts.subprocess.run",side_effect=subprocess.CalledProcessError(1,[])) as run:
+            self.assertTrue(tts.status()["available"])
+            with self.assertRaises(learning.Invalid):tts.synthesize({"language":"fr","text":"Bonjour","rate":1})
+            args=run.call_args.args[0]
+            self.assertEqual(args[:2],["/bin/bash",str(worker)])
+            self.assertEqual(json.loads(run.call_args.kwargs["input"])["language"],"fr")
+            self.assertFalse(tts.LOCK.locked())

@@ -6,13 +6,14 @@ R="$ROOT/.runtime"; mkdir -p "$R"
 PYTHON="$(command -v python || command -v python3 || true)"
 if [[ -f "$ROOT/.env.whisper" ]]; then source "$ROOT/.env.whisper"; fi
 if [[ -f "$R/voice.env" ]]; then source "$R/voice.env"; fi
+if [[ -f "$R/tts.env" ]]; then source "$R/tts.env"; fi
 if [[ -f "$R/remote.env" ]]; then source "$R/remote.env"; fi
 case "${1:-help}" in
  setup) shift; exec bash scripts/setup-voice.sh "$@";;
  start)
    shift; pid=""
    [[ -n "$PYTHON" ]] || { echo 'Instale Python: pkg install python'; exit 1; }
-   if [[ "${1:-}" == "--guided" ]]; then shift; unset LEXICO_LLM_URL LEXICO_LLM_API_KEY LEXICO_WHISPER_BIN LEXICO_WHISPER_MODEL; fi
+   if [[ "${1:-}" == "--guided" ]]; then shift; unset LEXICO_LLM_URL LEXICO_LLM_API_KEY LEXICO_WHISPER_BIN LEXICO_WHISPER_MODEL LEXICO_TTS_PYTHON LEXICO_TTS_MODEL LEXICO_TTS_PROOT; fi
    cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; }
    trap cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
    if [[ -n "${LEXICO_LLAMA_BIN:-}" && -n "${LEXICO_LLAMA_MODEL:-}" && "${LEXICO_LLM_URL:-}" == "http://127.0.0.1:8766/v1" ]]; then
@@ -34,7 +35,8 @@ PY
    umask 077; printf 'export LEXICO_LLM_URL=%q\nexport LEXICO_LLM_API_KEY=%q\n' "$url" "$key" > "$R/remote.env"
    echo 'Perfil remoto salvo. Reinicie o Léxico.';;
  local) rm -f "$R/remote.env"; echo 'Perfil local selecionado.';;
+ tts-mobile) exec bash scripts/setup-tts-mobile.sh;;
  voice-apk) shift; exec bash scripts/setup-voice.sh voice-apk "$@";;
  test) exec bash scripts/check.sh;;
- help|*) printf '%s\n' 'Léxico · bash lexico setup guided|mobile|desktop|voice-apk' 'bash lexico start [--guided] [--port 8765]' 'bash lexico remote | local' 'bash lexico doctor' 'bash lexico test';;
+ help|*) printf '%s\n' 'Léxico · bash lexico setup guided|mobile|desktop|voice-apk' 'bash lexico tts-mobile' 'bash lexico voice-apk fr|en' 'bash lexico start [--guided] [--port 8765]' 'bash lexico remote | local' 'bash lexico doctor' 'bash lexico test';;
 esac

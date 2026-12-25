@@ -6,7 +6,7 @@ profile="${1:-guided}"; mkdir -p "$R"/{src,models,downloads}; umask 077
 case "$profile" in guided|mobile|desktop|whisper|voice-apk) ;; *) echo "Perfil desconhecido"; exit 2;; esac
 if command -v pkg >/dev/null; then
   if [[ "$profile" == guided ]]; then pkg install -y python; exit 0; fi
-  if [[ "$profile" == voice-apk ]]; then pkg install -y curl; else pkg install -y python git cmake clang make curl; fi
+  if [[ "$profile" == voice-apk ]]; then pkg install -y curl; else pkg install -y python git cmake clang make curl libandroid-spawn; fi
 elif [[ "$profile" == guided ]]; then (command -v python || command -v python3) >/dev/null || { echo "Instale Python 3.10+"; exit 1; }; exit 0
 elif [[ "$profile" != voice-apk ]]; then
   for c in git cmake curl; do command -v "$c" >/dev/null || { echo "Instale $c"; exit 1; }; done
@@ -23,13 +23,15 @@ download(){
   mv "$dest.part" "$dest"
 }
 voice_apk(){
-  local name=sherpa-onnx-2.0.4-arm64-v8a-eng-tts-engine-sherpa-onnx-supertonic-3-tts-int8-2026-05-11.apk
+  local lang="${2:-en}" code
+  case "$lang" in fr) code=fra;; en) code=eng;; *) echo "Use fr ou en"; return 2;; esac
+  local name="sherpa-onnx-2.0.4-arm64-v8a-$code-tts-engine-sherpa-onnx-supertonic-3-tts-int8-2026-05-11.apk"
   download "https://huggingface.co/csukuangfj2/sherpa-onnx-apk/resolve/main/tts-engine-new/2.0.4/$name" "$R/downloads/$name"
   echo "APK de voz: $R/downloads/$name"
   echo "Confira a origem e instale manualmente; selecione o motor de síntese nas configurações do Android. Nenhuma instalação silenciosa."
-  echo "Para abrir o instalador: termux-open --view "$R/downloads/$name""
+  printf "Para abrir o instalador: termux-open --view %q\n" "$R/downloads/$name"
 }
-if [[ "$profile" == voice-apk ]]; then voice_apk; exit 0; fi
+if [[ "$profile" == voice-apk ]]; then voice_apk "$@"; exit 0; fi
 threads="${LEXICO_BUILD_JOBS:-2}"
 build(){
   local repo="$1" tag="$2" name="$3" target="$4"; shift 4
@@ -63,7 +65,10 @@ download "$url" "$R/models/$name" "$sum"
 if [[ ! -s "$R/llama.key" ]]; then "$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(32))' > "$R/llama.key"; fi
 printf 'export LEXICO_LLAMA_BIN=%q\nexport LEXICO_LLAMA_MODEL=%q\nexport LEXICO_LLM_URL=%q\nexport LEXICO_LLM_API_KEY=%q\nexport LEXICO_GPU_LAYERS=%q\nexport LEXICO_CTX=%q\n' "$R/src/llama-$cuda-$llama_tag/build/bin/llama-server" "$R/models/$name" http://127.0.0.1:8766/v1 "$(cat "$R/llama.key")" "$gpu" "$ctx" >> "$tmp"
 mv "$tmp" "$config"
-if [[ "$profile" == mobile ]]; then voice_apk || echo 'Download da voz opcional falhou; repita bash lexico voice-apk.'
+if [[ "$profile" == mobile ]]; then
+  if [[ "${LEXICO_NEURAL_TTS:-1}" == 1 ]]; then
+    bash scripts/setup-tts-mobile.sh || echo 'Voz neural opcional falhou; use a voz Android ou repita bash lexico tts-mobile.'
+  fi
 else
   # This optional voice installation uses a separate venv, never global Python.
   if [[ "${LEXICO_NEURAL_TTS:-1}" == 1 ]]; then

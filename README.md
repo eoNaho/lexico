@@ -29,13 +29,17 @@ bash lexico doctor
 bash lexico start
 ```
 
-O instalador compila whisper.cpp e llama.cpp em versões fixadas, baixa os pesos multilíngues e verifica checksums. Também tenta baixar um APK de síntese neural offline separado. A instalação do motor de voz no Android precisa de confirmação manual; selecione-o nas configurações de texto para fala. O apk do Léxico continua independente.
+O instalador compila whisper.cpp e llama.cpp em versões fixadas, baixa os pesos multilíngues e verifica checksums. Também tenta instalar a voz neural multilíngue Supertonic via um Debian PRoot dedicado (sem root Android). O aplicativo reproduz a voz pela API local; se esse perfil falhar, usa o motor offline do Android. O APK opcional de voz do sistema pode ser instalado separadamente e exige confirmação manual.
 
 **Reserve vários GB livres** para modelos, arquivos temporários e compilação. Requer internet na primeira instalação; depois, os motores locais não precisam de conexão. Não use `pkg upgrade` ou `git reset --hard` automaticamente; preserve dados e alterações suas.
 
 ```sh
 # Apenas transcrição (menor consumo, conversa guiada)
 LEXICO_WHISPER_SIZE=tiny bash lexico setup whisper
+# Instalar apenas voz neural multilíngue (Debian no Termux)
+bash lexico tts-mobile
+# Pular Debian/TTS na instalação de IA
+LEXICO_NEURAL_TTS=0 bash lexico setup mobile
 # Rodar sem modelos
 bash lexico start --guided
 # Diagnóstico
