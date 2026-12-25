@@ -6,6 +6,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.UtteranceProgressListener
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -17,23 +20,35 @@ class DeviceSpeech(private val context:Context,private val message:(String)->Uni
     private var engine:TextToSpeech?=null
     private var ready=false
     private var recognizer:SpeechRecognizer?=null
+    private val handler=Handler(Looper.getMainLooper())
+    private var pending:Pair<String,(Boolean)->Unit>?=null
+    private fun completed(id:String?,ok:Boolean){handler.post{val p=pending;if(p!=null&&p.first==id){pending=null;p.second(ok)}}}
     init {
         engine=TextToSpeech(context){ status->
             ready=status==TextToSpeech.SUCCESS
+            if(ready)engine?.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                override fun onStart(utteranceId:String?){}
+                override fun onDone(utteranceId:String?){completed(utteranceId,true)}
+                @Deprecated("Android legacy callback") override fun onError(utteranceId:String?){completed(utteranceId,false)}
+                override fun onError(utteranceId:String?,errorCode:Int){completed(utteranceId,false)}
+            })
         }
     }
-    fun speak(text:String,lang:String,rate:Float) {
+    fun speak(text:String,lang:String,rate:Float,onDone:((Boolean)->Unit)?=null) {
+        pending=null
         val e=engine
-        if(!ready||e==null){message("Voz do dispositivo ainda indisponível.");return}
+        if(!ready||e==null){message("Voz do dispositivo ainda indisponível.");onDone?.invoke(false);return}
         val voices=try{e.voices}catch(_:Exception){null}
         val v=voices?.filter{it.locale.language==lang && !it.isNetworkConnectionRequired && !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)}
             ?.sortedWith(compareByDescending<android.speech.tts.Voice>{it.quality}.thenByDescending{it.locale.country==(if(lang=="fr")"FR" else "US")})?.firstOrNull()
-        if(v==null){message("Instale uma voz offline de "+(if(lang=="fr")"francês" else "inglês")+" nas configurações de síntese de voz do Android.");return}
-        if(e.setVoice(v)!=TextToSpeech.SUCCESS){message("Não foi possível ativar essa voz offline.");return}
+        if(v==null){message("Instale uma voz offline de "+(if(lang=="fr")"francês" else "inglês")+" nas configurações de síntese de voz do Android.");onDone?.invoke(false);return}
+        if(e.setVoice(v)!=TextToSpeech.SUCCESS){message("Não foi possível ativar essa voz offline.");onDone?.invoke(false);return}
         e.setSpeechRate(rate.coerceIn(.5f,1.5f))
-        if(e.speak(text,TextToSpeech.QUEUE_FLUSH,null,"lexico-"+System.currentTimeMillis())==TextToSpeech.ERROR)message("Não foi possível reproduzir a voz local.")
+        val id="lexico-"+java.util.UUID.randomUUID()
+        if(onDone!=null)pending=id to onDone
+        if(e.speak(text,TextToSpeech.QUEUE_FLUSH,null,id)==TextToSpeech.ERROR){message("Não foi possível reproduzir a voz local.");completed(id,false)}
     }
-    fun stop(){engine?.stop();recognizer?.cancel()}
+    fun stop(){pending=null;engine?.stop();recognizer?.cancel()}
     fun canRecognize():Boolean=Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     fun recognize(lang:String,onResult:(String)->Unit) {
         if(!canRecognize()){message("Reconhecimento offline não está disponível neste dispositivo. Use o teclado ou pratique a fala sem pontuação.");return}

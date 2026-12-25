@@ -445,10 +445,7 @@ class MainActivity:ComponentActivity(){
                                     }
                                 }
                                 Screen.Tutor->{
-                                    Heading("Tutor.")
-                                    Cover(lang,art,if(lang=="fr")"On parle ?" else "Let's talk.","Diálogo guiado","Começar situação"){if(next!=null)open(next.id,Mode.Dialogue)}
-                                    Text("Os diálogos desta versão usam situações locais e modelos de resposta. Uma IA de conversa livre ainda não está conectada.",color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    ConversationHub(lang,rate,speech)
+                                    VoiceTutorHub(lang,active.level(lang),rate,speech)
                                 }
                                 Screen.Profile->{
                                     Heading("Seu ritmo.",active.name)

@@ -42,9 +42,9 @@ internal fun JSONArray.strings()=(0 until length()).map{getString(it)}
 internal fun obj(vararg fields:Pair<String,Any?>)=JSONObject().apply{fields.forEach{(k,v)->put(k,v)}}
 object LocalApi {
     const val BASE="http://127.0.0.1:8765/api"
-    private suspend fun raw(path:String,body:JSONObject?=null):String=withContext(Dispatchers.IO) {
+    private suspend fun raw(path:String,body:JSONObject?=null,timeout:Int=6000):String=withContext(Dispatchers.IO) {
         val c=URL(BASE+path).openConnection() as HttpURLConnection
-        c.connectTimeout=3000;c.readTimeout=6000
+        c.connectTimeout=3000;c.readTimeout=timeout
         c.instanceFollowRedirects=false
         try {
             c.setRequestProperty("Accept","application/json")
@@ -62,7 +62,7 @@ object LocalApi {
         finally{c.disconnect()}
     }
     internal suspend fun get(path:String)=JSONObject(raw(path))
-    internal suspend fun post(path:String,body:JSONObject)=JSONObject(raw(path,body))
+    internal suspend fun post(path:String,body:JSONObject,timeout:Int=6000)=JSONObject(raw(path,body,timeout))
     internal suspend fun list(path:String)=JSONArray(raw(path)).objects()
     suspend fun transcribe(file:java.io.File,lang:String):String=withContext(Dispatchers.IO){
         require(lang=="fr"||lang=="en")

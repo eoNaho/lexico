@@ -84,7 +84,7 @@ class LearningAPI(unittest.TestCase):
         seed(self.db)
         self.assertEqual(self.req('/settings')['name'],'Perfil de teste')
         self.assertEqual(len(self.req('/words?language=en')),1)
-        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],5)
     def test_static_files(self):
         for p in ('/','/mobile/','/admin/app.js','/mobile/app.js','/mobile/training.js','/mobile/conversations.js','/mobile/immersion.js','/mobile/deck.js','/mobile/voice.js','/admin/immersion-admin.js'):
             with urllib.request.urlopen(self.url+p) as r:self.assertEqual(r.status,200);self.assertTrue(r.read())

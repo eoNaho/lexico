@@ -66,5 +66,7 @@ def transcribe(raw,lang):
             except (subprocess.CalledProcessError,OSError) as e:raise Invalid("O Whisper não executou corretamente; verifique o binário e o modelo no Termux.") from e
             result=out.with_suffix(".txt")
             if not result.is_file():raise Invalid("Whisper não retornou transcrição.")
-            return {"text":result.read_text(encoding="utf-8",errors="replace").strip()[:8000],"language":lang,"duration_seconds":round(duration,2),"provider":"whisper.cpp"}
+            text=result.read_text(encoding="utf-8",errors="replace").strip()[:600]
+            if not text or text in ("[BLANK_AUDIO]","[silence]","[ Silence ]"):raise Invalid("Nenhuma fala foi transcrita. Tente novamente.")
+            return {"text":text,"language":lang,"duration_seconds":round(duration,2),"provider":"whisper.cpp"}
     finally:_LOCK.release()

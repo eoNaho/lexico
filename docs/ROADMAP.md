@@ -1,3 +1,15 @@
+# Roadmap
+
+## v0.5 — tutor local e monorepo
+- [x] Separação apps/services/scripts/docs e workflow atualizado.
+- [x] Tutor guiado persistente, LLM opcional, correções e cartões.
+- [x] Captura de voz, detecção de silêncio, avatar animado e mãos livres experimental.
+- [x] Instaladores, diagnóstico e perfil privado remoto.
+- [ ] Qualidade e latência reais: validação no telefone e na RTX 3060.
+- [ ] Expandir corpus A1–C2, rubricas de produção, feedback fonético validado, mais cenários.
+- [ ] Otimizar inferência contínua, lip-sync por fonemas, acessibilidade e testes end-to-end Android.
+
+## Histórico
 # Roadmap priorizado — rumo à versão completa
 
 ## Agora: v0.4 (imersão e recuperação ativa)

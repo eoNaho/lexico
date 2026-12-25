@@ -1,4 +1,0 @@
-# Léxico — direção do produto
-Aplicativo Android nativo para falante de português aprendendo francês e inglês, com dashboard web local exclusivamente de administração. O estudo enfatiza compreender blocos de sentido, responder e construir frases com rapidez, sem depender de tradução palavra por palavra.
-
-v0.4: base funcional local, diagnóstico indicativo, treino adaptado por regras, 36 lições narrativas, 24 tópicos gramaticais, 12 situações de conversa em três turnos, revisão, caderno de erros, palavras próprias, importação/exportação de lições. Não é uma certificação de nível nem um curso exaustivo. O Android requer compilação e testes em dispositivo. Acrescentados biblioteca de textos/SRT/áudio autorizado, 600 cartões de recuperação ativa, sessão diária persistente e voz com Whisper opcional no Termux. A IA livre e avaliação fonética confiável são fases futuras. Consultar docs/ROADMAP.md e DESIGN.md.

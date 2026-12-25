@@ -43,11 +43,11 @@ jobs:
           trap 'rm -f "$LEXICO_KEYSTORE_PATH"' EXIT
           printf '%s' "$LEXICO_KEYSTORE_BASE64" | base64 --decode > "$LEXICO_KEYSTORE_PATH"
           chmod 600 "$LEXICO_KEYSTORE_PATH"
-          gradle -p android :app:assembleRelease --no-daemon
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify android/app/build/outputs/apk/release/app-release.apk
+          gradle -p apps/android :app:assembleRelease --no-daemon
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify apps/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Lexico-release-${{ github.run_number }}
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: apps/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30

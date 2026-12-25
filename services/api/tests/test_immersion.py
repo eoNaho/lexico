@@ -73,7 +73,7 @@ class ImmersionAPI(unittest.TestCase):
         self.assertEqual(self.request('/settings')['name'],'Teste migração')
         self.assertEqual(self.request('/words?language=en')[0]['meaning'],'olá')
         self.assertEqual(len(self.request('/immersion?language=en')),2)
-        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],4)
+        with sqlite3.connect(self.db) as db:self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0],5)
     def test_session_snapshot_and_new_events(self):
         self.assertIsNone(self.request('/session?language=en')['session'])
         s=self.request('/session/start',{'language':'en','level':'A1'},201);self.assertEqual(s['completed'],0)

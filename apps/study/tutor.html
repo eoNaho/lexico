@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Léxico · Conversação</title><link rel="stylesheet" href="tutor.css"><script src="tutor.js" defer></script></head>
+<body><main>
+<header><a href="./">léxico.</a><a href="./">Voltar ao estudo</a></header>
+<section class="hero"><div class="portrait" aria-hidden="true"><div class="hair"><div class="face"><i></i><i></i><b></b></div></div></div><div><p id="state" role="status">Pronto</p><h1 id="person">Camille.</h1><p>Seu parceiro de conversação.</p></div></section>
+<p id="notice" role="status"></p>
+<section id="setup" class="panel"><h2>Escolha uma conversa.</h2>
+<div class="grid"><label>Idioma<select id="language"><option value="fr">Francês</option><option value="en">Inglês</option></select></label><label>Nível<select id="level"><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select></label><label>Modo<select id="mode"><option value="guided">Guiado · sem IA</option><option value="ai" disabled>IA local</option></select></label><label>Situação<select id="topic"></select></label></div>
+<label class="check"><input type="checkbox" id="cards" checked>Salvar sugestões no baralho</label>
+<button id="start" class="primary">Começar diálogo</button>
+<p id="engines"></p><h3>Continuar uma sessão</h3><div id="recent"></div>
+</section>
+<section id="dialogue" class="panel" hidden><div class="row"><strong id="topicLabel"></strong><button id="back">Voltar</button></div><p class="prompt" id="prompt"></p><p id="goal"></p>
+<div class="row"><button id="speak" class="primary">Ouvir</button><button id="toggleText">Ocultar texto</button></div>
+<div id="reply"><label class="check"><input type="checkbox" id="handsfree">Mãos livres · envia a transcrição sem revisão</label><div class="row"><button id="mic" class="primary">Falar</button><button id="pause">Pausar voz</button></div><label>Sua resposta<textarea id="answer" maxlength="600" rows="3"></textarea></label><div class="row"><button id="send" class="primary">Enviar resposta</button><button id="finish">Encerrar</button></div></div>
+</section><section id="history" hidden><h2>Sua conversa</h2><div id="turns"></div></section>
+</main></body></html>

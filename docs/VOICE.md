@@ -1,25 +1,51 @@
-# Voz offline — Android e Whisper opcional
+# Voz local · instalação, privacidade e diagnóstico
 
-O aprendizado principal não utiliza IA generativa. Há três componentes:
-1. Android TTS: lê frases e responde ao aluno com vozes locais instaladas. A disponibilidade de francês/inglês depende do sistema. O cliente web usa vozes locais quando disponíveis.
-2. Reconhecimento Android: transcreve a fala no aparelho quando o pacote offline e API Android necessários existem. Pode ser usado nas atividades e no diálogo guiado.
-3. Whisper.cpp opcional: transcreve a gravação local do Laboratório de voz; o app envia WAV mono PCM 16 kHz 16 bits ao processo Termux em 127.0.0.1. O cliente web aceita um WAV próprio já existente. Não há streaming em tempo real nem tutor livre.
+## Pipeline
+Microfone autorizado → captura PCM 16 kHz mono de até 30 s → whisper.cpp → transcrição editável → tutor guiado ou llama.cpp → correção + resposta → TTS offline → novo turno. No modo mãos livres, o envio automático só ocorre após opção explícita. É um fluxo alternado; áudio e microfone nunca deveriam ficar ativos juntos. O avatar indica os estados pronto, ouvindo, transcrevendo, pensando e falando.
 
-## Instalar
-No Termux, a partir da pasta lexico, execute somente se desejar baixar o modelo:
-```sh
-bash scripts/setup-whisper-termux.sh tiny
-bash start-with-whisper.sh
-```
-O script usa o repositório oficial ggml-org/whisper.cpp, compila pelo CMake e baixa o modelo multilíngue tiny. Para testar um modelo maior, use base. Não use arquivos .en para francês. A instalação exige internet, espaço livre e pode aquecer o celular; não execute em paralelo com outras tarefas pesadas. O desempenho e a compatibilidade da compilação no Motorola ainda precisam ser avaliados. O sistema não baixa o modelo automaticamente ao estudar.
+O reconhecimento não atribui nota de pronúncia. O tutor guiado compara respostas com modelos autorais, não rejeita semanticamente toda variante. O tutor IA usa JSON restrito e não tem ferramentas; pode produzir sugestões inadequadas. A revisão automática pode ser desativada antes de começar uma sessão. Sessões e texto das respostas ficam no SQLite; áudio de transcrição é temporário.
 
-Alternativa: compile whisper.cpp por conta própria e configure caminhos locais absolutos em LEXICO_WHISPER_BIN e LEXICO_WHISPER_MODEL antes de executar start-termux.sh. Nunca passe caminho de executável ou shell pelo HTTP. Consulte:
+## Perfis
+
+| Perfil | STT | Diálogo | TTS |
+|---|---|---|---|
+| guided | Android offline opcional | modelos escritos | voz do sistema offline |
+| whisper | Whisper tiny/base/small | modelos escritos | voz do sistema |
+| mobile | Whisper base | Qwen3.5 2B Q4_K_M | Android offline; download APK Sherpa opcional |
+| desktop | Whisper small | Qwen3 8B Q4_K_M | Supertonic 3 INT8 opcional via Sherpa |
+
+No Edge 30 Ultra, comece com base ou tiny; limite duas threads por padrão para reduzir competição térmica, sem garantia de temperatura ou latência. O Qwen3.5 2B tem cerca de 1,28 GB de pesos; 8B Q4 cerca de 5 GB. A RAM em execução é maior. Use o modo guiado se a experiência ficar lenta. A RTX 3060 de 12 GB é candidata a executar o modelo 8B com GPU, dependendo de VRAM disponível e CUDA. O instalador não força CUDA.
+
+## Instalação e retomada
+`bash lexico setup mobile` baixa de fontes oficiais, fixa tags de código e valida hashes dos modelos Whisper/LLM antes de promover o arquivo .part. Reexecutar usa pesos válidos existentes; downloads interrompidos podem reiniciar. O TTS é opcional e seu APK/arquivo não possui checksum fixado neste projeto: vem da fonte indicada e exige revisão antes de instalar. Não redistribuímos pesos nem vozes. Revise as licenças de cada modelo, por exemplo OpenRAIL-M do Supertonic, antes de redistribuir ou mudar o uso.
+
+`bash lexico doctor` verifica configuração/arquivos; não prova inferência ativa. Em caso de problema:
+- log do llama.cpp: `.runtime/llama.log`; confira memória e existência do modelo.
+- transcrição: veja status no painel, grave em ambiente quieto, confira se o pacote correto de idioma foi escolhido.
+- áudio Android: instale voz offline nos ajustes de texto-para-fala, selecione o motor desejado. O APK de Sherpa é um app separado; disponibilidade de FR/EN varia por motor. Teste ambos antes de usar mãos livres. `bash lexico voice-apk` repete só o download.
+- Termux: não mova o projeto para /sdcard; mantenha a sessão aberta; alterações de política de bateria são opcionais.
+- Chrome desktop: permita microfone em localhost. Se não houver voz local, ative o TTS do servidor.
+- Se o modelo não estiver pronto, continue no modo guiado. O app não chama serviços de voz online.
+
+## PC como motor privado (opcional)
+Execute `bash lexico setup desktop`, depois `bash lexico start` no PC. O llama.cpp escuta **apenas em loopback** na porta 8766 e possui token aleatório em `.runtime/llama.key`. O painel/API do Léxico fica igualmente somente local. Para conexão entre seus dispositivos, instale Tailscale nos dois e configure **Serve privado HTTPS** (não Funnel), seguindo a documentação oficial. Exemplo no PC: `tailscale serve --bg http://127.0.0.1:8766` (verifique o endereço informado no terminal).
+
+No celular, rode `bash lexico remote`, informe a origem HTTPS privada e o conteúdo da chave do PC. A configuração fica em arquivo privado ignorado pelo Git, nunca no APK. Execute `bash lexico start`. Nesse perfil **somente o texto da conversa** vai ao seu PC; o reconhecimento e dados de estudo permanecem no telefone. Volte ao motor do aparelho com `bash lexico local`. Não abra portas no roteador e não habilite acesso público. O remoto necessita de conexão privada; a configuração não substitui autenticação do Tailscale.
+
+## Teste real (checklist)
+1. Instale; confirme que UI, microfone e os dois idiomas funcionam.
+2. Desative rede e teste uma conversa guiada. Teste a mesma frase por texto e voz.
+3. Inicie o modelo; teste cinco turnos FR e EN no A1 e B2. Compare resposta e sugestões com fontes confiáveis.
+4. Registre o tempo de resposta mostrado em segundos e o tempo de inferência em ms. Registre também o tempo entre fala e resposta audível (cronômetro), bateria e temperatura do sistema antes/depois de cinco minutos de uso normal. Pare se o aparelho indicar superaquecimento.
+5. Teste mãos livres com pausa, cancelamento e mudança de tela. Ruído e pausas naturais podem causar falsos inícios ou finais; use transcrição manual se necessário.
+6. Confirme histórico e cartões após reiniciar. Use o painel para backup.
+
+Testes automatizados cobrem contratos API, persistência, migração e motor simulado. Medidas e qualidade de inferência reais ainda não foram feitas neste hardware.
+
+## Projetos externos
 - https://github.com/ggml-org/whisper.cpp
-- https://github.com/ggml-org/whisper.cpp/blob/master/examples/cli/README.md
-
-O bridge usa CLI com -m, -f, -l, -t 2, -otxt, -of, -nt e -nf. O timeout é 180 segundos; processamento serial. Isso foi desenvolvido seguindo a interface CLI documentada, mas ainda não executado com um binário/modelo real neste ambiente.
-
-## Privacidade e limitações
-A gravação nativa é temporária, com limite de 30 segundos, mantida em cache privado do aplicativo; é descartada ao sair da tela ou substituir a gravação. Se o processo for encerrado abruptamente, o cache pode permanecer até a limpeza do Android. Recomenda-se descartar antes de sair. No Termux, o WAV fica em diretório temporário durante a transcrição e é removido ao concluir; não é inserido no banco. O bridge recusa WAV inválido, incompleto e silêncio digital evidente. Isso NÃO detecta fala de maneira confiável nem evita toda alucinação do modelo.
-
-Whisper reconhece palavras — não sintetiza áudio, não conversa sozinho e não mede pronúncia. TTS offline e conversas roteirizadas oferecem interlocução básica, sem IA generativa. Uma resposta reconhecida não prova pronúncia correta. Não se atribui nota fonética sem avaliação validada.
+- https://github.com/ggml-org/llama.cpp
+- https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- https://huggingface.co/Qwen/Qwen3-8B-GGUF
+- https://k2-fsa.github.io/sherpa/onnx/tts/supertonic.html
+- https://tailscale.com/kb/1312/serve

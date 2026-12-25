@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT="$PWD"; export PYTHONPATH="$ROOT/services/api"
+R="$ROOT/.runtime"; mkdir -p "$R"
+PYTHON="$(command -v python || command -v python3 || true)"
+if [[ -f "$ROOT/.env.whisper" ]]; then source "$ROOT/.env.whisper"; fi
+if [[ -f "$R/voice.env" ]]; then source "$R/voice.env"; fi
+if [[ -f "$R/remote.env" ]]; then source "$R/remote.env"; fi
+case "${1:-help}" in
+ setup) shift; exec bash scripts/setup-voice.sh "$@";;
+ start)
+   shift; pid=""
+   [[ -n "$PYTHON" ]] || { echo 'Instale Python: pkg install python'; exit 1; }
+   if [[ "${1:-}" == "--guided" ]]; then shift; unset LEXICO_LLM_URL LEXICO_LLM_API_KEY LEXICO_WHISPER_BIN LEXICO_WHISPER_MODEL; fi
+   cleanup(){ if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; }
+   trap cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+   if [[ -n "${LEXICO_LLAMA_BIN:-}" && -n "${LEXICO_LLAMA_MODEL:-}" && "${LEXICO_LLM_URL:-}" == "http://127.0.0.1:8766/v1" ]]; then
+     "$LEXICO_LLAMA_BIN" --model "$LEXICO_LLAMA_MODEL" --alias lexico --host 127.0.0.1 --port 8766 --ctx-size "${LEXICO_CTX:-2048}" --threads "${LEXICO_THREADS:-2}" --parallel 1 --n-gpu-layers "${LEXICO_GPU_LAYERS:-0}" --api-key-file "$R/llama.key" >"$R/llama.log" 2>&1 &
+     pid=$!; echo "Tutor local iniciando (pode demorar). Log: $R/llama.log"
+   fi
+   "$PYTHON" -m server.server "$@";;
+ doctor)
+   "$PYTHON" - <<'PY'
+from server import speech,tutor,tts
+import json
+print(json.dumps({"whisper":speech.status(),"llm":tutor.status(),"neural_voice":tts.status()},ensure_ascii=False,indent=2))
+PY
+   if [[ -n "${LEXICO_LLAMA_BIN:-}" ]]; then test -x "$LEXICO_LLAMA_BIN" && test -s "$LEXICO_LLAMA_MODEL" && echo "llama.cpp: arquivos presentes"; fi;;
+ remote)
+   echo 'Informe o endereço HTTPS privado do llama.cpp, sem /chat/completions.'
+   read -r -p 'URL: ' url; read -r -s -p 'Chave privada: ' key; echo
+   LEXICO_LLM_URL="$url" LEXICO_LLM_API_KEY="$key" "$PYTHON" -c "from server.tutor import config; assert config() and config()[2]=='pc-remoto'"
+   umask 077; printf 'export LEXICO_LLM_URL=%q\nexport LEXICO_LLM_API_KEY=%q\n' "$url" "$key" > "$R/remote.env"
+   echo 'Perfil remoto salvo. Reinicie o Léxico.';;
+ local) rm -f "$R/remote.env"; echo 'Perfil local selecionado.';;
+ voice-apk) shift; exec bash scripts/setup-voice.sh voice-apk "$@";;
+ test) exec bash scripts/check.sh;;
+ help|*) printf '%s\n' 'Léxico · bash lexico setup guided|mobile|desktop|voice-apk' 'bash lexico start [--guided] [--port 8765]' 'bash lexico remote | local' 'bash lexico doctor' 'bash lexico test';;
+esac

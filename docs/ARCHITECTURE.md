@@ -1,15 +1,15 @@
-# Arquitetura e contratos — v0.4
+# Arquitetura e contratos — v0.5
 Android e cliente web temporário são consumidores da API HTTP local. O painel administra o conteúdo e configurações; não substitui o app.
 
 ## Componentes
-- server/server.py: roteamento, validações, banco, tentativas de lições, vocabulário, importação/exportação.
+- services/api/server/server.py: roteamento, validações, banco, tentativas de lições, vocabulário, importação/exportação.
 - server/learning.py: diagnóstico, gramática, plano, erros, estatísticas e conversas em múltiplos turnos.
-- server/content/: bancos de conteúdo original. As lições narrativas estão em server/curriculum.py.
-- android/app/src/main/java/com/lexico/app/: LocalApi.kt, LearningApi.kt, DeviceSpeech.kt, MainActivity.kt, LearningHub.kt e ConversationHub.kt.
-- web/dist/mobile/: cliente web para testes locais; training.js e conversations.js isolam os novos fluxos.
-- web/dist/admin/: administração, dashboard e edição/importação de conteúdo.
+- services/api/server/content/: bancos de conteúdo original. As lições narrativas estão em server/curriculum.py.
+- apps/android/app/src/main/java/com/lexico/app/: LocalApi.kt, LearningApi.kt, DeviceSpeech.kt, MainActivity.kt, LearningHub.kt e ConversationHub.kt.
+- apps/study/: cliente web para testes locais; training.js e conversations.js isolam os novos fluxos.
+- apps/admin/: administração, dashboard e edição/importação de conteúdo.
 
-## API v0.4
+## API v0.5
 Todas as rotas começam com /api. GET retorna JSON, exceto backup SQLite. POST aceita objeto JSON e as origens devem coincidir com localhost. A versão usa um aluno por aparelho, sem acesso externo.
 
 | Método | Rota | Função |
@@ -66,3 +66,9 @@ Pacote JSON contém format = "lexico-lessons-v1" e lessons (lista de objetos de 
 | POST | /speech/transcribe?language=fr | WAV binário de gravação própria |
 
 Nota: a sessão captura máximos dos IDs de evento em sua criação; só conta registros posteriores, evitando marcar tarefa por tentativa anterior. Os detalhes de cada cartão são determinísticos, regenerados a partir de materiais ativos; editar texto pode gerar novos IDs, sem apagar o histórico. O backup em SQLite é transmitido em blocos e inclui áudio. Sem fetch remoto de mídias e sem reconhecimento automático de fala na biblioteca. Ver docs/VOICE.md.
+
+## Tutor v0.5
+- GET /api/tutor?language=fr|en; GET /api/tutor/session/{id}; GET /api/tutor/status.
+- POST /api/tutor/start, /api/tutor/answer, /api/tutor/finish; POST /api/tutor/tts (WAV, motor desktop opcional).
+- Schema 5 adiciona tutor_sessions e tutor_turns; preserva o mesmo banco. O motor externo recebe somente texto.
+- URL /admin/ aponta a apps/admin, /mobile/ a apps/study, com allowlist de diretórios.

@@ -1,104 +1,90 @@
-# Léxico — v0.4 local
+# léxico. · v0.5
+Francês e inglês, do A1 ao C2. Android nativo, servidor local e painel de administração. Estudo por imersão, recuperação ativa, gramática, formação rápida de frases e conversação. Sem assinatura de IA ou serviço de fala pago.
 
-Aprenda francês e inglês a partir do português, com foco em compreensão oral e produção rápida de frases. Android nativo (Kotlin/Jetpack Compose), API Python/SQLite e dashboard local separado. Nome e identidade provisórios.
+## Comece no Android (Termux)
 
-**Status:** versão de desenvolvimento, preparada para o primeiro ciclo de CI e testes de instalação. Não é um curso completo A1–C2, nem um APK validado em aparelho.
-
-## Rodar no Termux (sem APK)
-
-Clone o repositório e inicie o servidor:
+Use uma versão atual do Termux de uma fonte oficial. Mantenha o repositório dentro de **$HOME**, não em armazenamento compartilhado: os executáveis nativos precisam de permissões de execução.
 
 ```sh
+pkg update
 pkg install git python
+cd ~
 git clone https://github.com/eoNaho/lexico.git
 cd lexico
-bash start-termux.sh
+bash lexico setup guided
+bash lexico start
 ```
 
-Se você preferir usar o pacote ZIP original, baixe-o em Downloads, extraia numa pasta nova e execute:
+- Instale o APK debug do [GitHub Actions](https://github.com/eoNaho/lexico/actions/workflows/build-android.yml) correspondente a esta versão.
+- A API usa `127.0.0.1:8765`. Mantenha o Termux aberto enquanto estuda.
+- Painel de administração: http://127.0.0.1:8765/admin/
+- Cliente de estudo web opcional: http://127.0.0.1:8765/mobile/
+- Tutor de voz web: http://127.0.0.1:8765/mobile/tutor.html
+
+### Ative voz e conversa com IA local
 
 ```sh
-termux-setup-storage
-pkg install python unzip
-mkdir -p ~/lexico-v04
-unzip ~/storage/downloads/Lexico_v0.4_Offline.zip -d ~/lexico-v04
-cd ~/lexico-v04/lexico
-bash start-termux.sh
+bash lexico setup mobile
+bash lexico doctor
+bash lexico start
 ```
 
-- **http://127.0.0.1:8765/mobile/** — cliente de estudo temporário, funcional sem instalar APK.
-- **http://127.0.0.1:8765/** — administração e dashboard; não é o ambiente de estudo.
+O instalador compila whisper.cpp e llama.cpp em versões fixadas, baixa os pesos multilíngues e verifica checksums. Também tenta baixar um APK de síntese neural offline separado. A instalação do motor de voz no Android precisa de confirmação manual; selecione-o nas configurações de texto para fala. O apk do Léxico continua independente.
 
-Mantenha o Termux executando. Ctrl+C encerra. Depois, volte à pasta do projeto e rode `bash start-termux.sh`. O servidor usa somente Python 3.10+ e SQLite embutido. Não precisa de Debian/proot, Docker, Node.js ou API externa para uso. Node.js é opcional para verificação de JavaScript durante desenvolvimento.
-
-## Conteúdo e funções
-
-| Função | Estado |
-|---|---|
-| 36 lições iniciais em dois idiomas, níveis A1–C2 | Implementada |
-| 24 tópicos de gramática com explicação, exemplos e exercício | Implementada |
-| Diagnóstico indicativo de 12 questões por idioma | Implementada |
-| Plano diário recalculado por nível, vocabulário pendente e erros | Implementada |
-| Leitura, escuta, construção, escrita, ditado, shadowing, diálogo | Implementada |
-| 12 situações de conversa guiada, 3 turnos por situação | Implementada |
-| Vocabulário pessoal e revisão espaçada local | Implementada |
-| Caderno de erros com retomada e indicadores por habilidade | Implementada |
-| 600 cartões locais de vocabulário, frases, lacunas, gramática, compreensão, escuta e diálogo | Implementada |
-| Sessão diária persistente por idioma, com progresso por eventos | Implementada |
-| Biblioteca de imersão, textos/SRT, áudio próprio, tradução opcional, notas, marcações | Implementada no servidor e interfaces |
-| Laboratório de voz, gravação temporária e replay Android | Código existente; exige teste no aparelho |
-| Bridge opcional whisper.cpp no Termux | Implementado; instalação/modelo/inferência reais não validados |
-| Edição e importação/exportação JSON de lições no dashboard | Implementada |
-| TTS local e transcrição offline no Android | Código existente: exige validação em dispositivo/disponibilidade de voz |
-| Conversa livre com IA, fonética e curso abrangente | Não implementados |
-
-A triagem identifica um ponto de partida, não certifica CEFR nem avalia fala ou audição. As 36 lições e 24 tópicos são uma amostra progressiva. Correção por modelos/variantes cadastradas pode não reconhecer uma resposta igualmente válida. A velocidade indica tempo até enviar, inclusive leitura/transcrição. As conversas são roteiros, não IA.
-
-## Android e build pelo GitHub
-
-O código nativo está em `android/`. Não usa WebView. Usa a mesma API local. Abra a pasta Android no Android Studio com JDK 17, SDK 35, AGP 8.7.3 e Gradle 8.9. O ambiente de preparação não tinha SDK/Gradle; não existe APK validado nesta entrega e os workflows ainda não foram executados.
-
-Consulte [docs/GITHUB.md](docs/GITHUB.md) para builds e atualizações. Há três workflows:
-- `ci.yml`: testes da API, persistência, conteúdo e sintaxe JS (Python 3.10 e 3.12).
-- `build-android.yml`: compile, testes, lint e artefato APK debug.
-- `android-release.yml`: build manual com assinatura própria e verificação do APK, sem publicação automática.
-
-O Android acessa 127.0.0.1:8765. Inicie o Termux antes de abrir o app. Voz e reconhecimento usam recursos locais do Android; reconhecimento offline requer Android 12+ e pacote de idioma disponível. O navegador temporário usa vozes locais de síntese e, opcionalmente, envia WAV próprio ao Whisper local; não grava por microfone.
-
-## Estudo offline com baralhos
-O acervo inicial contém 600 cartões (300 por idioma, 50 por nível) derivados do conteúdo já embarcado. São variações de recuperação ativa, não 600 lições distintas. Os baralhos limitam a introdução a 10 novos cartões por idioma/dia e usam intervalos locais simples (10 minutos ao esquecer; 1–120 dias conforme avaliação). Não é FSRS/Anki nem certifica domínio. Revisões do vocabulário pessoal continuam separadas.
-
-Na tela Treinamento, Iniciar sessão de hoje salva a seleção de tarefas. Novas atividades registradas atualizam o progresso mesmo após reiniciar o processo. A sessão é por idioma e dia, não muda automaticamente quando se muda o nível; registra prática, não precisão. Se uma tarefa for arquivada, deixa de contar no total.
-
-## Imersão
-No dashboard, abra Imersão. Cole texto (um trecho por linha) ou importe um TXT/SRT. Tradução opcional deve ter uma linha por trecho. Anexe áudio próprio ou autorizado até 24 MiB (MP3, WAV, OGG, FLAC ou M4A compatível). SRT determina os intervalos, mas não é gerado automaticamente. O formato é verificado por assinatura de container; a decodificação depende do dispositivo. Sem áudio, ainda pode usar a voz local do Android. A biblioteca inclui quatro textos iniciais autorais. Leitura permite retomar, marcar, anotar e consultar o glossário local limitado ao vocabulário de lições e expressões salvas. Os arquivos fazem parte do SQLite, então backups podem ficar maiores; não exponha a API à rede.
-
-## Whisper opcional (Termux)
-O reconhecimento Android já disponível continua como primeira escolha. O laboratório de voz oferece também gravação temporária e envio explícito de WAV para o Whisper local. Para experimentar, primeiro execute o servidor normal e valide o estudo textual. Depois, pare o servidor e rode:
-```sh
-bash scripts/setup-whisper-termux.sh tiny
-bash start-with-whisper.sh
-```
-O script baixa e compila o whisper.cpp oficial e um modelo multilíngue, requer internet na preparação. Depois é local. Pode usar `base` no lugar de `tiny` se quiser testar qualidade/desempenho. Não há pesos incluídos no ZIP. A compilação e velocidade no Edge 30 Ultra ainda precisam ser verificadas. Consulte docs/VOICE.md. Whisper transcreve, não responde por si só nem sintetiza voz; conversas roteirizadas e TTS local fazem a parte de diálogo falado.
-
-## Dados e atualização de v0.2/v0.3
-
-O servidor mantém o banco em `data/lexico.sqlite3` e escuta somente no loopback. É pessoal e sem autenticação multiusuário; não exponha à rede. Nunca comite dados ou gravações reais.
-
-Para migrar sem perder progresso, baixe o backup no dashboard anterior ou pare o servidor v0.2/v0.3 e copie o seu diretório de dados (com SQLite encerrado). Preserve o original. Na nova pasta, antes de iniciar:
-```sh
-mkdir -p data
-cp ~/storage/downloads/lexico.sqlite3 data/lexico.sqlite3
-bash start-termux.sh
-```
-A atualização para schema v4 cria tabelas adicionais e não reescreve conteúdos existentes. O servidor recusa bancos de versões posteriores. Para restaurar, pare o processo, renomeie `data` para guardar a cópia anterior, crie `data` e copie um backup compatível.
-
-## Desenvolvimento
+**Reserve vários GB livres** para modelos, arquivos temporários e compilação. Requer internet na primeira instalação; depois, os motores locais não precisam de conexão. Não use `pkg upgrade` ou `git reset --hard` automaticamente; preserve dados e alterações suas.
 
 ```sh
-bash scripts/check.sh
+# Apenas transcrição (menor consumo, conversa guiada)
+LEXICO_WHISPER_SIZE=tiny bash lexico setup whisper
+# Rodar sem modelos
+bash lexico start --guided
+# Diagnóstico
+bash lexico doctor
 ```
 
-Estrutura: `server` API e lógica pedagógica; `server/content` dados autorais; `android` app; `web/dist/admin` painel e `web/dist/mobile` cliente de teste; `tests` testes HTTP; `docs` documentação; `.github` automação. Consulte [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
+## Computador (Linux)
+Instale Python 3.10+, git, CMake, curl, compilador C/C++ e make; para TTS neural, Python venv. Em Debian: `sudo apt install python3 python3-venv git cmake curl build-essential`.
+```sh
+bash lexico setup desktop
+bash lexico start
+```
 
-Mantido por [eoNaho](https://github.com/eoNaho). Nenhum token, banco pessoal ou credencial está incluído. O repositório é público, mas ainda não possui licença de código escolhida pelo autor. As fontes fornecidas têm suas licenças próprias nos arquivos FONT_LICENSE.txt.
+Para uma GPU NVIDIA com CUDA toolkit instalado: `LEXICO_CUDA=1 bash lexico setup desktop`. O padrão usa CPU. Modelos maiores são carregados no PC, não no celular. [Manual de voz e perfil remoto](docs/VOICE.md).
+
+## O que está disponível
+- 36 lições autorais, 24 tópicos gramaticais, diagnóstico indicativo, rota diária, 600 cartões de recuperação ativa, revisões espaçadas, importação/exportação de conteúdo e biblioteca de textos/áudio autorizado.
+- Tutor com 12 situações guiadas em dois idiomas e seis níveis, ou diálogo livre com modelo local configurado.
+- Camille (francês) e Alex (inglês), representação animada durante reprodução; transcrição revisável, opção mãos livres, sugestões em português, frases de revisão e histórico persistente.
+- Modo texto e exercícios determinísticos continuam sem nenhum modelo baixado.
+- Painel administrativo separado; servidor local, sem cadastro online.
+
+## Monorepo
+
+```
+lexico/
+├── apps/
+│   ├── android/      # Kotlin + Jetpack Compose, SDK 35
+│   ├── admin/        # painel de gerenciamento
+│   └── study/        # cliente web opcional e tutor
+├── services/api/
+│   ├── server/       # HTTP, SQLite, conteúdo, motores
+│   └── tests/        # testes API e persistência
+├── scripts/          # instalação e verificações
+├── docs/             # arquitetura, produto, voz, roadmap
+├── .github/          # workflows e templates
+└── lexico            # ponto de entrada
+```
+
+Gerados localmente (ignorados pelo Git): `data/` (seu progresso), `.runtime/` (modelos e configuração privada). O banco existente `data/lexico.sqlite3` permanece no mesmo lugar; migração para schema 5 é aditiva. Faça backup pelo painel antes de atualizar.
+
+## Desenvolvimento e build
+
+```sh
+bash lexico test
+gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+Use JDK 17, Gradle 8.9 e SDK 35. O CI do GitHub compila o Android e executa testes Python/JS. O APK release assinado requer secrets do seu próprio keystore. [Guia do GitHub](docs/GITHUB.md).
+
+## Limites importantes
+A versão não é uma certificação CEFR nem um curso exaustivo. Whisper transcreve; não mede precisão fonética. A detecção de silêncio é uma heurística e a animação da boca indica fala, não sincronização fonema a fonema. Respostas de IA são sugestões, não verdades garantidas. A fluidez, consumo, compatibilidade das vozes e latência precisam ser validados no dispositivo real. A conversação é alternada (não full duplex). Modelos e licenças externas permanecem separados do código do app.

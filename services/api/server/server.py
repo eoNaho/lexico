@@ -19,13 +19,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, unquote
 try:
     from .curriculum import lessons, LEVELS, LEVEL_LABELS
-    from . import learning, immersion, sessions, decks, speech
+    from . import learning, immersion, sessions, decks, speech, tutor, tts
 except ImportError:
     from curriculum import lessons, LEVELS, LEVEL_LABELS
-    from server import learning, immersion, sessions, decks, speech
+    from server import learning, immersion, sessions, decks, speech, tutor, tts
 
-ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / "web" / "dist"
+ROOT = Path(__file__).resolve().parents[3]
+WEB = ROOT / "apps"
 DATA = ROOT / "data"
 DEFAULT_DB = DATA / "lexico.sqlite3"
 LANGUAGES = ("fr", "en")
@@ -96,10 +96,10 @@ def seed(path):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     with transaction(path) as db:
         version=db.execute("PRAGMA user_version").fetchone()[0]
-        if version>4:raise RuntimeError("Banco de uma versão mais recente do Léxico. Não foi alterado.")
+        if version>5:raise RuntimeError("Banco de uma versão mais recente do Léxico. Não foi alterado.")
         db.execute("PRAGMA journal_mode=WAL")
-        db.executescript(SCHEMA + learning.SCHEMA + learning.CONVERSATION_SCHEMA + immersion.SCHEMA + sessions.SCHEMA + decks.SCHEMA)
-        db.execute("PRAGMA user_version=4")
+        db.executescript(SCHEMA + learning.SCHEMA + learning.CONVERSATION_SCHEMA + immersion.SCHEMA + sessions.SCHEMA + decks.SCHEMA + tutor.SCHEMA)
+        db.execute("PRAGMA user_version=5")
         immersion.seed(db)
         for l in lessons():
             db.execute("INSERT OR IGNORE INTO lessons(id,language,level,data) VALUES(?,?,?,?)",(l["id"],l["language"],l["level"],json.dumps(l,ensure_ascii=False)))
@@ -306,10 +306,14 @@ class Handler(BaseHTTPRequestHandler):
         return v
     def static(self,p):
         # Only serve dedicated frontend directory, never data or source.
-        if p=="/":p="/admin/index.html"
+        if p in ("/","/admin","/mobile"):
+            self.send_response(302);self.send_header("Location","/mobile/" if p=="/mobile" else "/admin/");self.send_header("Content-Length","0");self.end_headers();return
         elif p.endswith("/"):p+="index.html"
-        f=(WEB / p.lstrip("/")).resolve()
-        if not f.is_relative_to(WEB.resolve()) or not f.is_file():raise NotFound("Página não encontrada.")
+        parts=p.lstrip("/").split("/",1)
+        if len(parts)!=2 or parts[0] not in ("admin","mobile"):raise NotFound("Página não encontrada.")
+        root=(WEB / ("admin" if parts[0]=="admin" else "study")).resolve()
+        f=(root / parts[1]).resolve()
+        if not f.is_relative_to(root) or not f.is_file():raise NotFound("Página não encontrada.")
         raw=f.read_bytes();self.send_response(200)
         self.send_header("Content-Type",mimetypes.guess_type(f.name)[0] or "application/octet-stream")
         self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
@@ -365,11 +369,14 @@ class Handler(BaseHTTPRequestHandler):
                 if method in ("GET","HEAD"):return self.media(db,id,method=="HEAD")
                 if method=="POST":return self.media_upload(db,id)
             if method=="GET":
-                if p=="/api/health":return self.json({"ok":True,"version":"0.4","local":True,"schema":4})
+                if p=="/api/health":return self.json({"ok":True,"version":"0.5","local":True,"schema":5})
                 if p=="/api/immersion":return self.json(immersion.list_docs(db,q("language"),q("admin")=="1"))
                 if p=="/api/immersion/lookup":return self.json(immersion.lookup(db,q("language"),q("word"),text_norm))
                 if p.startswith("/api/immersion/"):return self.json(immersion.detail(db,p.split("/")[-1],q("admin")=="1"))
                 if p=="/api/speech/status":return self.json(speech.status())
+                if p=="/api/tutor/status":return self.json({"llm":tutor.status(),"stt":speech.status(),"tts":tts.status()})
+                if p=="/api/tutor":return self.json(tutor.catalog(db,q("language")))
+                if p.startswith("/api/tutor/session/"):return self.json(tutor.get(db,p.split("/")[-1]))
                 if p=="/api/decks":return self.json(decks.overview(db,q("language")))
                 if p=="/api/deck/queue":return self.json(decks.queue(db,q("language"),q("level")))
                 if p=="/api/session":return self.json({"session":sessions.active(db,q("language"))})
@@ -402,7 +409,13 @@ class Handler(BaseHTTPRequestHandler):
                 raise NotFound("Rota não encontrada.")
             if method=="POST":
                 obj=self.body();status=200
-                if p=="/api/settings":result=update_settings(db,obj)
+                if p=="/api/tutor/tts":
+                    audio=tts.synthesize(obj)
+                    self.send_response(200);self.send_header("Content-Type","audio/wav");self.send_header("Content-Length",str(len(audio)));self.end_headers();self.wfile.write(audio);return
+                if p=="/api/tutor/start":result=tutor.start(db,obj);status=201
+                elif p=="/api/tutor/answer":result=tutor.answer(db,obj,text_norm)
+                elif p=="/api/tutor/finish":result=tutor.finish(db,obj)
+                elif p=="/api/settings":result=update_settings(db,obj)
                 elif p=="/api/immersion":result=immersion.create(db,obj);status=201
                 elif p=="/api/immersion/state":result=immersion.state_change(db,obj)
                 elif p=="/api/immersion/archive":result=immersion.archive(db,obj)

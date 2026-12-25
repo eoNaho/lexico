@@ -7,7 +7,7 @@ Repositório público: https://github.com/eoNaho/lexico. Não acrescente uma lic
 git clone https://github.com/eoNaho/lexico.git
 cd lexico
 git status
-bash scripts/check.sh
+bash lexico test
 ```
 
 Antes de enviar mudanças, verifique o diff e confira se `data/`, keystores, logs, APKs e outros dados pessoais não aparecem em `git status`. Autentique-se com seu método habitual, nunca colocando tokens nos arquivos, URLs ou commits.
